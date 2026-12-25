@@ -56,7 +56,7 @@ export function LandingPage() {
   const upcomingEvents = useMemo(
     () =>
       state.events
-        .filter((e) => getEventLifecycle(e) !== 'Completed')
+        .filter((e) => !e.archived && getEventLifecycle(e) !== 'Completed')
         .sort((a, b) => a.date.localeCompare(b.date))
         .slice(0, 3),
     [state.events]
@@ -67,6 +67,7 @@ export function LandingPage() {
   const liveInductions = useMemo(
     () =>
       state.inductions
+        .filter((induction) => !induction.archived)
         .map((induction) => ({
           induction,
           club: state.clubs.find((c) => c.id === induction.clubId),
@@ -85,7 +86,7 @@ export function LandingPage() {
   );
 
   const publicAnnouncements = useMemo(
-    () => state.announcements.filter((a) => a.audience === 'Public').slice(0, 3),
+    () => state.announcements.filter((a) => a.audience === 'Public' && !a.archived).slice(0, 3),
     [state.announcements]
   );
 
@@ -221,7 +222,7 @@ export function LandingPage() {
                 to="/events"
                 className="group inline-flex shrink-0 items-center gap-2 border border-[#101116] px-5 py-3 text-xs font-semibold tracking-[0.16em] text-[#101116] uppercase transition-colors hover:bg-[#101116] hover:text-white"
               >
-                <span>View All Events ({state.events.length})</span>
+                <span>View All Events ({state.events.filter((e) => !e.archived).length})</span>
                 <ArrowRight className="h-3.5 w-3.5 transition-transform duration-300 group-hover:translate-x-1" />
               </Link>
             </motion.div>

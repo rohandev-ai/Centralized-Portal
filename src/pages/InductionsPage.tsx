@@ -52,6 +52,7 @@ export function InductionsPage() {
   const items = useMemo(() => {
     const q = query.trim().toLowerCase();
     return state.inductions
+      .filter((induction) => !induction.archived)
       .map((induction) => ({
         induction,
         club: state.clubs.find((c) => c.id === induction.clubId),
@@ -265,7 +266,7 @@ export function InductionsPage() {
                     {memberRole ? (
                       <button
                         type="button"
-                        onClick={() => navigate(`/workspace/${club.id}`)}
+                        onClick={() => navigate(`/member/clubs/${club.id}`)}
                         className="w-full cursor-pointer border border-white/30 bg-white/10 py-2.5 text-xs font-semibold tracking-[0.15em] text-white uppercase hover:bg-white hover:text-[#101116]"
                       >
                         Already a Member — Open Workspace
@@ -273,7 +274,7 @@ export function InductionsPage() {
                     ) : myApp ? (
                       <button
                         type="button"
-                        onClick={() => navigate('/dashboard/student?tab=applications')}
+                        onClick={() => navigate('/student/applications')}
                         className="w-full cursor-pointer border border-emerald-400/40 bg-emerald-500/15 py-2.5 text-xs font-semibold tracking-[0.15em] text-emerald-300 uppercase"
                       >
                         Applied · Status: {myApp.status} (Track Application)

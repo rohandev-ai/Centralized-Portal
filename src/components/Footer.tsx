@@ -328,7 +328,7 @@ export function Footer() {
             private club member workspaces.
           </p>
           <p>
-            <strong className="text-white">For Club EBs, Presidents &amp; SAC:</strong> Use the
+            <strong className="text-white">For Club Admins / EB &amp; Super Admins:</strong> Use the
             role-scoped dashboards via Portal Login to review applications, confirm memberships,
             assign tasks, track attendance, and publish campus notices.
           </p>

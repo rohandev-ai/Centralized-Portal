@@ -190,11 +190,17 @@ export function EventModals({
                   type="button"
                   onClick={() => {
                     closeReg();
-                    navigate('/dashboard/student?tab=registrations');
+                    navigate(
+                      currentUser?.platformRole === 'external'
+                        ? '/external/registrations'
+                        : '/student/registrations'
+                    );
                   }}
                   className="cursor-pointer bg-[#922E32] px-5 py-2.5 text-xs font-semibold tracking-[0.15em] text-white uppercase hover:bg-[#B83B3B]"
                 >
-                  View My Registrations
+                  {currentUser?.platformRole === 'external'
+                    ? 'View Registration'
+                    : 'View My Registrations'}
                 </button>
                 <button
                   type="button"
@@ -207,7 +213,7 @@ export function EventModals({
             </div>
           ) : !currentUser ? (
             <div className="space-y-4 py-3 text-sm text-[#374151]">
-              <p>Sign in with your NIT Rourkela account to register for this event.</p>
+              <p>Sign in with your NIT Rourkela or External Guest account to register for eligible events.</p>
               <button
                 type="button"
                 onClick={() => {
@@ -220,6 +226,26 @@ export function EventModals({
                 Sign In to Register
               </button>
             </div>
+          ) : currentUser.platformRole === 'external' && !registerEvent.allowExternal ? (
+            <div className="space-y-4 py-3 text-sm text-[#374151]">
+              <p className="font-semibold text-[#922E32]">
+                Restricted to NIT Rourkela Students
+              </p>
+              <p>
+                {registerEvent.externalEligibilityNote ??
+                  'This event is not open for external participant registration.'}
+              </p>
+              <button
+                type="button"
+                onClick={() => {
+                  closeReg();
+                  navigate('/external/events');
+                }}
+                className="cursor-pointer bg-[#101116] px-5 py-2.5 text-xs font-semibold tracking-[0.15em] text-white uppercase"
+              >
+                Browse External-Eligible Events
+              </button>
+            </div>
           ) : regExisting ? (
             <div className="space-y-4 py-3 text-sm text-[#374151]">
               <p>
@@ -230,21 +256,32 @@ export function EventModals({
                 type="button"
                 onClick={() => {
                   closeReg();
-                  navigate('/dashboard/student?tab=registrations');
+                  navigate(
+                    currentUser.platformRole === 'external'
+                      ? '/external/registrations'
+                      : '/student/registrations'
+                  );
                 }}
                 className="cursor-pointer bg-[#101116] px-5 py-2.5 text-xs font-semibold tracking-[0.15em] text-white uppercase"
               >
-                Go to My Registrations
+                {currentUser.platformRole === 'external'
+                  ? 'Go to Registration'
+                  : 'Go to My Registrations'}
               </button>
             </div>
           ) : (
             <form onSubmit={handleRegisterSubmit} className="space-y-4">
               <div className="space-y-1 border border-[#101116]/12 bg-[#F3F4F6] p-3.5 text-xs text-[#374151]">
                 <p>
-                  <strong className="text-[#101116]">{currentUser.name}</strong> ({currentUser.rollNumber})
+                  <strong className="text-[#101116]">{currentUser.name}</strong>{' '}
+                  {currentUser.platformRole === 'external'
+                    ? '(External Guest)'
+                    : `(${currentUser.rollNumber})`}
                 </p>
                 <p>
-                  {currentUser.department} · {currentUser.year} · {currentUser.email}
+                  {currentUser.platformRole === 'external'
+                    ? `${currentUser.organization ?? 'External Participant'} · ${currentUser.email}`
+                    : `${currentUser.department} · ${currentUser.year} · ${currentUser.email}`}
                 </p>
               </div>
 

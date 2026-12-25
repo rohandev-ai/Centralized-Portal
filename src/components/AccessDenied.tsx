@@ -1,11 +1,18 @@
-import { ShieldAlert, ArrowLeft } from 'lucide-react';
+import { ArrowLeft, ShieldAlert } from 'lucide-react';
 import { Link } from 'react-router-dom';
+import { Button } from '@/components/ui/button';
+import { Card } from '@/components/ui/card';
+import { cn } from '@/lib/utils';
 
 interface AccessDeniedProps {
   title?: string;
   description: string;
   actionLabel?: string;
   actionTo?: string;
+  secondaryActionLabel?: string;
+  secondaryActionTo?: string;
+  variant?: 'page' | 'inline';
+  className?: string;
 }
 
 export function AccessDenied({
@@ -13,34 +20,55 @@ export function AccessDenied({
   description,
   actionLabel = 'Return to Clubs Directory',
   actionTo = '/clubs',
+  secondaryActionLabel = 'Switch Account',
+  secondaryActionTo = '/login',
+  variant = 'page',
+  className,
 }: AccessDeniedProps) {
-  return (
-    <div className="flex min-h-screen flex-col items-center justify-center bg-[#101116] px-6 text-center text-white">
-      <div className="w-full max-w-lg border border-white/12 bg-[#161820] p-8 sm:p-10">
-        <div className="mx-auto flex h-12 w-12 items-center justify-center border border-[#B83B3B]/50 bg-[#922E32]/20 text-[#FCA5A5]">
-          <ShieldAlert className="h-5 w-5" />
-        </div>
-        <p className="mt-5 text-[11px] font-semibold tracking-[0.2em] text-[#B83B3B] uppercase">
-          Role-Scoped Permission Guard
-        </p>
-        <h1 className="mt-2 text-2xl font-semibold tracking-tight text-white">{title}</h1>
-        <p className="mt-3 text-sm leading-relaxed text-[#9CA3AF]">{description}</p>
-        <div className="mt-7 flex flex-wrap justify-center gap-3">
-          <Link
-            to={actionTo}
-            className="inline-flex items-center gap-2 bg-[#922E32] px-5 py-3 text-xs font-semibold tracking-[0.16em] text-white uppercase transition-colors hover:bg-[#B83B3B]"
-          >
-            <ArrowLeft className="h-3.5 w-3.5" />
+  const card = (
+    <Card
+      className={cn(
+        'w-full max-w-lg px-6 py-10 text-center sm:px-9',
+        className
+      )}
+    >
+      <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-[10px] border border-[#B42318]/20 bg-[#FDF2F1] text-[#B42318]">
+        <ShieldAlert className="h-5 w-5" strokeWidth={1.6} />
+      </div>
+      <p className="mt-4 text-[11px] font-semibold tracking-[0.1em] text-[#B42318] uppercase">
+        Permission Required
+      </p>
+      <h1 className="font-editorial mt-2 text-2xl font-semibold tracking-[-0.02em] text-[#0F1B2D]">
+        {title}
+      </h1>
+      <p className="mt-2.5 text-sm leading-relaxed text-[#52627A]">
+        {description}
+      </p>
+      <div className="mt-6 flex flex-wrap justify-center gap-2.5">
+        <Button asChild variant="navy">
+          <Link to={actionTo}>
+            <ArrowLeft className="h-4 w-4" strokeWidth={1.75} />
             <span>{actionLabel}</span>
           </Link>
-          <Link
-            to="/login"
-            className="inline-flex items-center gap-2 border border-white/20 px-5 py-3 text-xs font-semibold tracking-[0.16em] text-white uppercase transition-colors hover:border-white"
-          >
-            Switch Demo Account
-          </Link>
-        </div>
+        </Button>
+        {secondaryActionTo && (
+          <Button asChild variant="outline">
+            <Link to={secondaryActionTo}>{secondaryActionLabel}</Link>
+          </Button>
+        )}
       </div>
+    </Card>
+  );
+
+  if (variant === 'inline') {
+    return (
+      <div className="flex items-center justify-center py-8">{card}</div>
+    );
+  }
+
+  return (
+    <div className="editorial-shell flex min-h-screen flex-col items-center justify-center bg-[#F5F8FC] px-4 py-12 text-[#0F1B2D]">
+      {card}
     </div>
   );
 }

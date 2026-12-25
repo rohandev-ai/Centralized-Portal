@@ -24,6 +24,29 @@ export function createInitialPlatformState(): PlatformState {
 
     users: [
       {
+        id: 'external-visitor',
+        name: 'Meera Nair',
+        rollNumber: 'EXTERNAL',
+        email: 'meera.visitor@gmail.com',
+        department: 'External Guest',
+        year: 'Public Participant',
+        avatarInitials: 'MN',
+        bio: 'External participant registering for open NIT Rourkela events, workshops, and fests.',
+        phone: '+91 98765 00123',
+        organization: 'Independent Guest Participant',
+        platformRole: 'external',
+        demoAccountLabel: 'External User (Guest)',
+        demoAccountDescription:
+          'Personal email account outside NIT Rourkela — explore eligible events, track registrations, and read public announcements.',
+        notificationPrefs: {
+          tasks: false,
+          meetings: false,
+          inductions: false,
+          events: true,
+          announcements: true,
+        },
+      },
+      {
         id: 'student-fresh',
         name: 'Aarav Mohanty',
         rollNumber: '126CS0104',
@@ -35,7 +58,7 @@ export function createInitialPlatformState(): PlatformState {
         platformRole: 'student',
         demoAccountLabel: 'Student (Non-Member)',
         demoAccountDescription:
-          'Not yet a member of any club — ideal for testing induction applications, event registrations, and member-only access guards.',
+          'NIT Rourkela institutional email with no approved club membership — explore clubs, apply for inductions, and register for eligible events.',
         notificationPrefs: {
           tasks: true,
           meetings: true,
@@ -54,9 +77,6 @@ export function createInitialPlatformState(): PlatformState {
         avatarInitials: 'AP',
         bio: 'Active member across Technical Society, Robotics Club, Coding Club, and Entrepreneurship Cell.',
         platformRole: 'student',
-        demoAccountLabel: 'Multi-Club Student (4 Clubs)',
-        demoAccountDescription:
-          'Simultaneous active member of Technical Society, Robotics Club, Coding Club & E-Cell with separate club workspaces.',
         notificationPrefs: {
           tasks: true,
           meetings: true,
@@ -77,7 +97,7 @@ export function createInitialPlatformState(): PlatformState {
         platformRole: 'student',
         demoAccountLabel: 'Club Member',
         demoAccountDescription:
-          'Active member of Robotics Club & Music Club with assigned tasks, meeting attendance, and club chat.',
+          'NIT Rourkela student account with approved club membership (Robotics & Music Clubs) — retains student features plus club workspace, tasks, meetings, attendance, documents, and announcements.',
         notificationPrefs: {
           tasks: true,
           meetings: true,
@@ -96,9 +116,6 @@ export function createInitialPlatformState(): PlatformState {
         avatarInitials: 'PN',
         bio: 'Executive Body Coordinator for Robotics Club and ordinary member of Coding Club.',
         platformRole: 'student',
-        demoAccountLabel: 'Club EB (Robotics Club)',
-        demoAccountDescription:
-          'Authorized EB for Robotics Club (and ordinary member of Coding Club) — manage Robotics inductions, tasks, attendance & events.',
         notificationPrefs: {
           tasks: true,
           meetings: true,
@@ -115,11 +132,11 @@ export function createInitialPlatformState(): PlatformState {
         department: 'Computer Science & Engineering',
         year: '4th Year',
         avatarInitials: 'SV',
-        bio: 'President of Robotics Club overseeing technical teams, EB delegation, and SAC reporting.',
+        bio: 'Authorized Club Admin (Lead) for Robotics Club overseeing technical teams, EB permissions, and handover.',
         platformRole: 'student',
-        demoAccountLabel: 'Club President (Robotics Club)',
+        demoAccountLabel: 'Club Admin / EB',
         demoAccountDescription:
-          'Full club-level leadership for Robotics Club including EB role management, analytics, and approvals.',
+          'Unified club administrative account assigned to Robotics Club — permissions determine which club-management features are available.',
         notificationPrefs: {
           tasks: true,
           meetings: true,
@@ -147,27 +164,6 @@ export function createInitialPlatformState(): PlatformState {
         },
       },
       {
-        id: 'sac-admin',
-        name: 'Dr. Meera Kulkarni',
-        rollNumber: 'FAC-SAC-01',
-        email: 'dean.sac@nitrkl.ac.in',
-        department: 'Student Activity Centre (SAC)',
-        year: 'Administration',
-        avatarInitials: 'MK',
-        bio: 'SAC Administrator overseeing societies, campus calendars, club governance, and institutional reports.',
-        platformRole: 'sac_admin',
-        demoAccountLabel: 'SAC Administrator',
-        demoAccountDescription:
-          'College-wide oversight across all clubs, events, inductions, announcements, achievements, and SAC analytics.',
-        notificationPrefs: {
-          tasks: true,
-          meetings: true,
-          inductions: true,
-          events: true,
-          announcements: true,
-        },
-      },
-      {
         id: 'super-admin',
         name: 'Vikramaditya Rao',
         rollNumber: 'SYS-ADMIN-01',
@@ -175,11 +171,11 @@ export function createInitialPlatformState(): PlatformState {
         department: 'Campus Connect Platform Ops',
         year: 'Platform Admin',
         avatarInitials: 'VR',
-        bio: 'Super Administrator managing platform configuration, role governance, clubs registry, and demo data.',
+        bio: 'Super Administrator managing platform users, clubs, club admins, events, permissions, reports, audit logs, and settings.',
         platformRole: 'super_admin',
-        demoAccountLabel: 'Super Administrator',
+        demoAccountLabel: 'Super Admin',
         demoAccountDescription:
-          'Full platform control: user & role management, club creation/removal, SAC admin management, and demo reset.',
+          'Platform-wide administration access across users, clubs, club admins, events, announcements, reports, permissions, audit logs, and settings.',
         notificationPrefs: {
           tasks: true,
           meetings: true,
@@ -567,13 +563,25 @@ export function createInitialPlatformState(): PlatformState {
         joinedAt: '2025-09-14',
       },
 
-      // Priya Nayak: EB in Robotics Club, ordinary Member in Coding Club (club-scoped permissions!)
+      // Priya Nayak: Club Admin / EB in Robotics Club, ordinary Member in Coding Club (club-scoped permissions!)
       {
         id: 'mem-priya-robotics',
         userId: 'eb-robotics',
         clubId: 'club-robotics',
-        role: 'eb',
+        role: 'club_admin',
         designation: 'Technical Coordinator (EB)',
+        permissions: [
+          'manage_members',
+          'manage_inductions',
+          'manage_applications',
+          'manage_events',
+          'manage_registrations',
+          'manage_announcements',
+          'manage_tasks',
+          'manage_meetings',
+          'manage_attendance',
+          'view_reports',
+        ],
         status: 'active',
         joinedAt: '2024-08-18',
       },
@@ -587,24 +595,53 @@ export function createInitialPlatformState(): PlatformState {
         joinedAt: '2024-09-04',
       },
 
-      // Siddharth Verma: President of Robotics Club
+      // Siddharth Verma: Club Admin (Lead / President title) of Robotics Club
       {
         id: 'mem-siddharth-robotics',
         userId: 'pres-robotics',
         clubId: 'club-robotics',
-        role: 'president',
+        role: 'club_admin',
         designation: 'President',
+        permissions: [
+          'manage_members',
+          'manage_inductions',
+          'manage_applications',
+          'manage_events',
+          'manage_registrations',
+          'manage_announcements',
+          'manage_tasks',
+          'manage_meetings',
+          'manage_attendance',
+          'view_reports',
+          'manage_archives',
+          'manage_handover',
+          'manage_club_settings',
+          'manage_eb_permissions',
+        ],
         status: 'active',
         joinedAt: '2023-08-22',
       },
 
-      // Kabir Sen: EB of Coding Club
+      // Kabir Sen: Club Admin / EB of Coding Club
       {
         id: 'mem-kabir-coding',
         userId: 'eb-coding',
         clubId: 'club-coding',
-        role: 'eb',
+        role: 'club_admin',
         designation: 'Secretary (EB)',
+        permissions: [
+          'manage_members',
+          'manage_inductions',
+          'manage_applications',
+          'manage_events',
+          'manage_registrations',
+          'manage_announcements',
+          'manage_tasks',
+          'manage_meetings',
+          'manage_attendance',
+          'view_reports',
+          'manage_archives',
+        ],
         status: 'active',
         joinedAt: '2024-08-15',
       },
@@ -824,6 +861,8 @@ export function createInitialPlatformState(): PlatformState {
           '4:45 PM — Sensor fusion & PID firmware flash',
           '6:00 PM — Tethered indoor flight test demonstrations',
         ],
+        allowExternal: false,
+        externalEligibilityNote: 'NIT Rourkela students only (makerspace hardware kits & lab access required).',
       },
       {
         id: 'evt-overnight-hackathon',
@@ -846,6 +885,8 @@ export function createInitialPlatformState(): PlatformState {
           '4:00 PM — Mentor architecture review',
           '9:00 AM (Next Day) — Live demo showcase',
         ],
+        allowExternal: false,
+        externalEligibilityNote: 'NIT Rourkela students only (overnight campus computer centre access).',
       },
       {
         id: 'evt-parliamentary-open',
@@ -868,6 +909,8 @@ export function createInitialPlatformState(): PlatformState {
           '11:00 AM — Preliminary Rounds 1 & 2',
           '3:30 PM — Open Finals & Adjudication feedback',
         ],
+        allowExternal: true,
+        externalEligibilityNote: 'Open to external college students and guest observers with valid photo ID.',
       },
       {
         id: 'evt-founder-pitch',
@@ -890,6 +933,8 @@ export function createInitialPlatformState(): PlatformState {
           '3:00 PM — Student prototype pitches',
           '5:15 PM — Open mentorship mixer',
         ],
+        allowExternal: true,
+        externalEligibilityNote: 'External visitors welcome as audience participants; prior registration required.',
       },
       {
         id: 'evt-raga-recital',
@@ -912,6 +957,8 @@ export function createInitialPlatformState(): PlatformState {
           '7:15 PM — Classical Odissi featured piece',
           '8:15 PM — Acoustic fusion finale',
         ],
+        allowExternal: true,
+        externalEligibilityNote: 'Open to external attendees; seating subject to confirmed registration.',
         lifecycleOverride: 'Ongoing',
       },
       {
@@ -931,6 +978,8 @@ export function createInitialPlatformState(): PlatformState {
         registrationOpen: false,
         requirements: 'Concluded event.',
         schedule: ['7:00 PM — Opening choreography', '8:30 PM — Main stage concert'],
+        allowExternal: true,
+        externalEligibilityNote: 'Past event archived after conclusion; external registration was open.',
         lifecycleOverride: 'Completed',
       },
     ],
@@ -967,6 +1016,38 @@ export function createInitialPlatformState(): PlatformState {
         remarks: '',
         registeredAt: isoHoursAgo(12),
         updatedAt: isoHoursAgo(12),
+      },
+      {
+        id: 'reg-ext-debate',
+        eventId: 'evt-parliamentary-open',
+        clubId: 'club-literary',
+        userId: 'external-visitor',
+        studentName: 'Meera Nair',
+        rollNumber: 'EXTERNAL',
+        email: 'meera.visitor@gmail.com',
+        department: 'External Guest',
+        year: 'Public Participant',
+        note: 'Attending open finals and adjudication briefing (sample demo record).',
+        status: 'Confirmed',
+        remarks: 'Sample prototype confirmation from organizer.',
+        registeredAt: isoHoursAgo(40),
+        updatedAt: isoHoursAgo(16),
+      },
+      {
+        id: 'reg-ext-recital',
+        eventId: 'evt-raga-recital',
+        clubId: 'club-music',
+        userId: 'external-visitor',
+        studentName: 'Meera Nair',
+        rollNumber: 'EXTERNAL',
+        email: 'meera.visitor@gmail.com',
+        department: 'External Guest',
+        year: 'Public Participant',
+        note: 'Requesting guest seating for the evening recital (sample demo record).',
+        status: 'Registered',
+        remarks: 'Awaiting organizer seating confirmation.',
+        registeredAt: isoHoursAgo(9),
+        updatedAt: isoHoursAgo(9),
       },
     ],
 
@@ -1030,7 +1111,7 @@ export function createInitialPlatformState(): PlatformState {
         description:
           'Confirm 20-minute breakout slots with four visiting alumni mentors.',
         assignedToUserId: 'student-multi',
-        assignedByUserId: 'sac-admin',
+        assignedByUserId: 'super-admin',
         assignedAt: isoDaysOffset(-1),
         deadline: isoDaysOffset(9),
         priority: 'Medium',
@@ -1232,7 +1313,7 @@ export function createInitialPlatformState(): PlatformState {
         timestamp: isoHoursAgo(18),
         read: false,
         clubId: 'club-web-design',
-        targetRoute: '/dashboard/student?tab=applications',
+        targetRoute: '/student/applications',
       },
       {
         id: 'not-2',
@@ -1243,7 +1324,7 @@ export function createInitialPlatformState(): PlatformState {
         timestamp: isoHoursAgo(14),
         read: false,
         clubId: 'club-literary',
-        targetRoute: '/dashboard/student?tab=applications',
+        targetRoute: '/student/applications',
       },
       {
         id: 'not-3',
@@ -1253,7 +1334,7 @@ export function createInitialPlatformState(): PlatformState {
         timestamp: isoHoursAgo(24),
         read: false,
         clubId: 'club-robotics',
-        targetRoute: '/workspace/club-robotics?tab=tasks',
+        targetRoute: '/member/clubs/club-robotics/tasks',
       },
       {
         id: 'not-4',
@@ -1264,7 +1345,7 @@ export function createInitialPlatformState(): PlatformState {
         timestamp: isoHoursAgo(5),
         read: false,
         clubId: 'club-robotics',
-        targetRoute: '/workspace/club-robotics?tab=tasks',
+        targetRoute: '/member/clubs/club-robotics/tasks',
       },
       {
         id: 'not-5',
@@ -1275,7 +1356,31 @@ export function createInitialPlatformState(): PlatformState {
         read: false,
         clubId: 'club-robotics',
         eventId: 'evt-quadcopter-lab',
-        targetRoute: '/dashboard/eb/club-robotics?tab=registrations',
+        targetRoute: '/club-admin/club-robotics/registrations',
+      },
+      {
+        id: 'not-ext-1',
+        userId: 'external-visitor',
+        title: 'Registration Confirmed — Autumn Parliamentary Debate Open',
+        description:
+          'Sample prototype update: your external guest registration is confirmed. View status under Registration.',
+        timestamp: isoHoursAgo(16),
+        read: false,
+        clubId: 'club-literary',
+        eventId: 'evt-parliamentary-open',
+        targetRoute: '/external/registrations',
+      },
+      {
+        id: 'not-ext-2',
+        userId: 'external-visitor',
+        title: 'Reminder — Raga & Rhythm Evening Recital Today',
+        description:
+          'Doors open at 5:30 PM at BBA Auditorium. Check Registration for your latest status.',
+        timestamp: isoHoursAgo(3),
+        read: false,
+        clubId: 'club-music',
+        eventId: 'evt-raga-recital',
+        targetRoute: '/external/registrations',
       },
     ],
 

@@ -37,9 +37,9 @@ const PILLARS = [
   },
   {
     index: '04',
-    title: 'Private Club Workspaces & SAC Oversight',
+    title: 'Private Club Workspaces & Platform Oversight',
     description:
-      'Equip club members with tasks, meetings, attendance, and chat—while giving EBs, Presidents, and SAC live operational clarity.',
+      'Equip club members with tasks, meetings, and attendance—while giving Club Admins / EB and Super Admins isolated operational clarity.',
     route: '/login',
     linkLabel: 'Explore Role Portals',
   },

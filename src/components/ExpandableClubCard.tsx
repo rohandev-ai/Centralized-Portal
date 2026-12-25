@@ -25,6 +25,8 @@ interface ExpandableClubCardProps {
   onApply: (club: Club, induction: InductionCampaign) => void;
   defaultExpanded?: boolean;
   matchedInterests?: string[];
+  /** When true, hides student induction apply/workspace buttons (used in External User Portal). */
+  publicReadOnly?: boolean;
 }
 
 /**
@@ -38,6 +40,7 @@ export function ExpandableClubCard({
   onApply,
   defaultExpanded = false,
   matchedInterests = [],
+  publicReadOnly = false,
 }: ExpandableClubCardProps) {
   const { state, currentUser } = usePlatform();
   const navigate = useNavigate();
@@ -83,11 +86,7 @@ export function ExpandableClubCard({
                 <StatusBadge value={club.inductionStatus} />
                 {memberRole && (
                   <span className="border border-[#101116]/15 bg-[#101116] px-2 py-0.5 text-[10px] font-semibold tracking-[0.12em] text-white uppercase">
-                    {memberRole === 'president'
-                      ? 'President'
-                      : memberRole === 'eb'
-                      ? 'Club EB'
-                      : 'Member'}
+                    {memberRole === 'club_admin' ? 'Club Admin' : 'Member'}
                   </span>
                 )}
               </div>
@@ -263,11 +262,16 @@ export function ExpandableClubCard({
                 </div>
 
                 <div className="flex flex-wrap items-center gap-2.5">
-                  {memberRole ? (
+                  {publicReadOnly ? (
+                    <span className="inline-flex items-center gap-1.5 border border-[#101116]/15 bg-[#F3F4F6] px-4 py-2 text-[11px] font-medium text-[#4B5563]">
+                      <Lock className="h-3.5 w-3.5 text-[#922E32]" />
+                      <span>Membership open to NITR students only</span>
+                    </span>
+                  ) : memberRole ? (
                     <>
                       <button
                         type="button"
-                        onClick={() => navigate(`/workspace/${club.id}`)}
+                        onClick={() => navigate(`/member/clubs/${club.id}`)}
                         className="inline-flex cursor-pointer items-center gap-2 bg-[#101116] px-5 py-2.5 text-[11px] font-semibold tracking-[0.15em] text-white uppercase transition-colors hover:bg-[#922E32]"
                       >
                         <LayoutDashboard className="h-3.5 w-3.5" />
@@ -276,13 +280,7 @@ export function ExpandableClubCard({
                       {isAdmin && (
                         <button
                           type="button"
-                          onClick={() =>
-                            navigate(
-                              memberRole === 'president'
-                                ? `/dashboard/president/${club.id}`
-                                : `/dashboard/eb/${club.id}`
-                            )
-                          }
+                          onClick={() => navigate(`/club-admin/${club.id}`)}
                           className="cursor-pointer border border-[#922E32] px-4 py-2.5 text-[11px] font-semibold tracking-[0.14em] text-[#922E32] uppercase transition-colors hover:bg-[#922E32] hover:text-white"
                         >
                           Manage Club
@@ -292,7 +290,7 @@ export function ExpandableClubCard({
                   ) : existingApp ? (
                     <button
                       type="button"
-                      onClick={() => navigate('/dashboard/student?tab=applications')}
+                      onClick={() => navigate('/student/applications')}
                       className="cursor-pointer border border-[#101116] bg-white px-5 py-2.5 text-[11px] font-semibold tracking-[0.14em] text-[#101116] uppercase hover:bg-[#101116] hover:text-white"
                     >
                       Application Status: {existingApp.status}
@@ -319,7 +317,7 @@ export function ExpandableClubCard({
                     <button
                       type="button"
                       onClick={() =>
-                        navigate(`/login?redirect=${encodeURIComponent(`/workspace/${club.id}`)}`)
+                        navigate(`/login?redirect=${encodeURIComponent(`/member/clubs/${club.id}`)}`)
                       }
                       className="inline-flex cursor-pointer items-center gap-1.5 border border-[#101116]/25 bg-white px-4 py-2.5 text-[11px] font-semibold tracking-[0.14em] text-[#101116] uppercase transition-colors hover:border-[#101116]"
                     >

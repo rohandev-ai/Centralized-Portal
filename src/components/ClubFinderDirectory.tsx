@@ -132,6 +132,8 @@ interface ClubFinderDirectoryProps {
   onApply: (club: Club, induction: InductionCampaign) => void;
   /** Optional cap for compact landing preview when no filter is active */
   defaultLimit?: number;
+  /** When true, renders clubs in public read-only mode (no student apply/workspace actions). */
+  publicReadOnly?: boolean;
 }
 
 export function ClubFinderDirectory({
@@ -139,6 +141,7 @@ export function ClubFinderDirectory({
   externalPreset = null,
   onApply,
   defaultLimit,
+  publicReadOnly = false,
 }: ClubFinderDirectoryProps) {
   const { state } = usePlatform();
 
@@ -449,6 +452,7 @@ export function ClubFinderDirectory({
                       induction={induction}
                       matchedInterests={matchedInterests}
                       onApply={onApply}
+                      publicReadOnly={publicReadOnly}
                     />
                   </motion.div>
                 );

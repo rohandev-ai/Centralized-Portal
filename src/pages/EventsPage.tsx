@@ -51,6 +51,7 @@ export function EventsPage() {
   const filteredEvents = useMemo(() => {
     const q = query.trim().toLowerCase();
     return state.events
+      .filter((ev) => !ev.archived)
       .filter((ev) => {
         const lc = getEventLifecycle(ev);
         if (lifecycle !== 'All' && lc !== lifecycle) return false;
@@ -302,7 +303,13 @@ export function EventsPage() {
                       {myReg ? (
                         <button
                           type="button"
-                          onClick={() => navigate('/dashboard/student?tab=registrations')}
+                          onClick={() =>
+                            navigate(
+                              currentUser?.platformRole === 'external'
+                                ? '/external/registrations'
+                                : '/student/registrations'
+                            )
+                          }
                           className="inline-flex cursor-pointer items-center justify-center gap-1.5 bg-[#101116] px-3 py-2.5 text-[11px] font-semibold tracking-[0.12em] text-white uppercase"
                         >
                           <CheckCircle2 className="h-3.5 w-3.5 text-emerald-400" />
