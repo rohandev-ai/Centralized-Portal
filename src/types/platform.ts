@@ -33,8 +33,39 @@ export const SOCIETY_CATEGORIES: readonly SocietyCategory[] = [
   'Other Societies',
 ];
 
-export type PlatformRole = 'student' | 'sac_admin' | 'super_admin';
-export type ClubRole = 'member' | 'eb' | 'president';
+export type PlatformRole = 'external' | 'student' | 'super_admin';
+export type ClubRole = 'member' | 'club_admin';
+
+/**
+ * The exact five dashboard experiences supported by Campus Connect.
+ * No additional dashboard roles are permitted.
+ */
+export type DashboardRole =
+  | 'external'
+  | 'student'
+  | 'member'
+  | 'club_admin'
+  | 'super_admin';
+
+/**
+ * Granular permissions assigned individually to authorized Club Admin / EB
+ * accounts within a specific club workspace.
+ */
+export type ClubAdminPermission =
+  | 'manage_members'
+  | 'manage_inductions'
+  | 'manage_applications'
+  | 'manage_events'
+  | 'manage_registrations'
+  | 'manage_announcements'
+  | 'manage_tasks'
+  | 'manage_meetings'
+  | 'manage_attendance'
+  | 'view_reports'
+  | 'manage_archives'
+  | 'manage_handover'
+  | 'manage_club_settings'
+  | 'manage_eb_permissions';
 export type InductionOpenStatus = 'OPEN' | 'CLOSED';
 
 export type ApplicationStatus =
@@ -72,6 +103,9 @@ export interface User {
   year: string;
   avatarInitials: string;
   bio: string;
+  phone?: string;
+  organization?: string;
+  accountStatus?: 'active' | 'inactive';
   platformRole: PlatformRole;
   demoAccountLabel?: string;
   demoAccountDescription?: string;
@@ -95,6 +129,8 @@ export interface Club {
   websiteUrl: string;
   meetingVenue: string;
   contactEmail: string;
+  contactPhone?: string;
+  facultyAdvisor?: string;
   inductionStatus: InductionOpenStatus;
   isVisible: boolean;
   sacApproved: boolean;
@@ -106,7 +142,10 @@ export interface ClubMembership {
   userId: string;
   clubId: string;
   role: ClubRole;
+  /** Human-readable club title (e.g., President, Secretary, Core Member) — display only, not a dashboard role. */
   designation: string;
+  /** Per-EB granular permissions scoped strictly to this club when role === 'club_admin'. */
+  permissions?: ClubAdminPermission[];
   status: 'active' | 'inactive';
   joinedAt: string;
 }
@@ -121,6 +160,7 @@ export interface InductionCampaign {
   openingDate: string;
   deadline: string;
   customQuestions: string[];
+  archived?: boolean;
 }
 
 export interface InductionApplication {
@@ -159,6 +199,10 @@ export interface PlatformEvent {
   registrationOpen: boolean;
   requirements: string;
   schedule: string[];
+  /** Explicitly controls whether External Users (non-NITR) can register for this event. */
+  allowExternal?: boolean;
+  externalEligibilityNote?: string;
+  archived?: boolean;
   lifecycleOverride?: 'Upcoming' | 'Ongoing' | 'Completed';
 }
 
@@ -199,6 +243,7 @@ export interface ClubMeeting {
   date: string;
   time: string;
   venue: string;
+  meetingLink?: string;
   description: string;
   createdByUserId: string;
 }
@@ -221,6 +266,7 @@ export interface Announcement {
   audience: 'Public' | 'Members';
   publishedAt: string;
   authorName: string;
+  archived?: boolean;
 }
 
 export interface Achievement {
@@ -255,6 +301,31 @@ export interface ChatMessage {
   timestamp: string;
 }
 
+export interface HandoverChecklistItem {
+  id: string;
+  label: string;
+  done: boolean;
+}
+
+export interface ClubHandoverRecord {
+  clubId: string;
+  notes: string;
+  checklist: HandoverChecklistItem[];
+  updatedAt: string;
+  updatedByName: string;
+}
+
+export interface AuditLogEntry {
+  id: string;
+  action: string;
+  actorId: string;
+  actorName: string;
+  entityType: 'user' | 'club' | 'membership' | 'event' | 'announcement' | 'settings';
+  entityLabel: string;
+  details: string;
+  timestamp: string;
+}
+
 export interface PlatformSettings {
   institutionName: string;
   academicTerm: string;
@@ -279,5 +350,7 @@ export interface PlatformState {
   achievements: Achievement[];
   notifications: NotificationItem[];
   chatMessages: ChatMessage[];
+  handoverRecords?: ClubHandoverRecord[];
+  auditLogs?: AuditLogEntry[];
   platformSettings: PlatformSettings;
 }

@@ -28,7 +28,10 @@ export function LoginPage() {
       return;
     }
     setErrorMsg('');
-    if (redirectParam && redirectParam.startsWith('/')) {
+    const isDashboardRedirect = Boolean(
+      redirectParam && /^\/(student|external|member|club-admin|super-admin)(\/|$)/.test(redirectParam)
+    );
+    if (redirectParam && redirectParam.startsWith('/') && !(userId && isDashboardRedirect)) {
       navigate(redirectParam, { replace: true });
       return;
     }
@@ -278,8 +281,8 @@ export function LoginPage() {
             (SSO) and webmail credentials. No real passwords are stored in this live prototype.
           </p>
           <p className="text-xs text-[#9CA3AF]">
-            Use any account from the Click-to-Fill Demo Accounts panel to explore student, EB,
-            President, SAC, and Super Admin workflows.
+            Use any account from the Click-to-Fill Demo Accounts panel to explore External User,
+            Student, Club Member, Club Admin / EB, and Super Admin workflows.
           </p>
           <button
             type="button"

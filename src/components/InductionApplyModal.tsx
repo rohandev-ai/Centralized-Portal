@@ -97,7 +97,7 @@ export function InductionApplyModal({
               type="button"
               onClick={() => {
                 handleClose();
-                navigate('/dashboard/student?tab=applications');
+                navigate('/student/applications');
               }}
               className="cursor-pointer bg-[#922E32] px-6 py-3 text-xs font-semibold tracking-[0.16em] text-white uppercase hover:bg-[#B83B3B]"
             >
@@ -126,6 +126,26 @@ export function InductionApplyModal({
             Sign In to Continue
           </button>
         </div>
+      ) : currentUser.platformRole === 'external' ? (
+        <div className="space-y-4 py-3 text-sm text-[#D1D5DB]">
+          <p className="font-semibold text-[#FCA5A5]">
+            NIT Rourkela Students Only
+          </p>
+          <p>
+            Club inductions are restricted to verified NIT Rourkela students. External guest
+            accounts can explore and register for eligible public events instead.
+          </p>
+          <button
+            type="button"
+            onClick={() => {
+              handleClose();
+              navigate('/external/events');
+            }}
+            className="cursor-pointer bg-[#922E32] px-6 py-3 text-xs font-semibold tracking-[0.16em] text-white uppercase hover:bg-[#B83B3B]"
+          >
+            Browse Public Events
+          </button>
+        </div>
       ) : isMember ? (
         <div className="space-y-4 py-3 text-sm text-[#D1D5DB]">
           <p>You are already an active member of {club.name}.</p>
@@ -133,7 +153,7 @@ export function InductionApplyModal({
             type="button"
             onClick={() => {
               handleClose();
-              navigate(`/workspace/${club.id}`);
+              navigate(`/member/clubs/${club.id}`);
             }}
             className="cursor-pointer bg-[#922E32] px-6 py-3 text-xs font-semibold tracking-[0.16em] text-white uppercase"
           >
@@ -150,7 +170,7 @@ export function InductionApplyModal({
             type="button"
             onClick={() => {
               handleClose();
-              navigate('/dashboard/student?tab=applications');
+              navigate('/student/applications');
             }}
             className="cursor-pointer bg-[#922E32] px-6 py-3 text-xs font-semibold tracking-[0.16em] text-white uppercase"
           >

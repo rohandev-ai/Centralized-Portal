@@ -1,13 +1,39 @@
 @import "tailwindcss";
 
 @theme {
-  --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  /* Existing public-site tokens (preserved) */
+  --font-sans: "Inter", "Noto Sans Devanagari", "Noto Sans Odia", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --font-newsreader: "Newsreader", "Source Serif 4", Georgia, serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
   --color-charcoal: #101116;
   --color-charcoal-elevated: #171921;
   --color-burgundy: #922E32;
   --color-red-accent: #B83B3B;
   --color-light-grey: #F3F4F6;
   --color-muted-grey: #9CA3AF;
+
+  /* University Editorial design system tokens (scoped to dashboard shell) */
+  --font-editorial: "Source Serif 4", Georgia, "Times New Roman", serif;
+  --color-ue-sidebar: #060D1A;
+  --color-ue-navy: #132542;
+  --color-ue-primary: #3B6EA5;
+  --color-ue-primary-hover: #2E5A8A;
+  --color-ue-ice: #9FD0FF;
+  --color-ue-bg: #F5F8FC;
+  --color-ue-surface: #FFFFFF;
+  --color-ue-surface-subtle: #EEF3F9;
+  --color-ue-text: #0F1B2D;
+  --color-ue-text-muted: #52627A;
+  --color-ue-border: #DCE3EE;
+  --color-ue-success: #17734A;
+  --color-ue-success-bg: #ECF7F1;
+  --color-ue-warning: #8A5A00;
+  --color-ue-warning-bg: #FEF6E6;
+  --color-ue-danger: #B42318;
+  --color-ue-danger-bg: #FDF2F1;
+
+  --shadow-ue-card: 0 1px 2px rgba(15, 27, 45, 0.04);
+  --shadow-ue-popover: 0 8px 24px -4px rgba(15, 27, 45, 0.12), 0 2px 6px rgba(15, 27, 45, 0.06);
 }
 
 @layer base {
@@ -29,7 +55,64 @@
   }
 }
 
-/* Custom subtle scrollbars */
+/* Scoped University Editorial dashboard theme */
+.editorial-shell {
+  font-family: var(--font-sans);
+  background-color: var(--color-ue-bg);
+  color: var(--color-ue-text);
+  color-scheme: light;
+}
+
+.editorial-shell ::selection {
+  background-color: #9FD0FF;
+  color: #060D1A;
+}
+
+.editorial-shell :focus-visible {
+  outline: 2px solid var(--color-ue-primary);
+  outline-offset: 2px;
+}
+
+.editorial-shell .font-editorial {
+  font-family: var(--font-editorial);
+}
+
+.editorial-sidebar-scroll::-webkit-scrollbar {
+  width: 6px;
+}
+
+.editorial-sidebar-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.editorial-sidebar-scroll::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.14);
+  border-radius: 9999px;
+}
+
+.editorial-sidebar-scroll::-webkit-scrollbar-thumb:hover {
+  background: rgba(159, 208, 255, 0.35);
+}
+
+.editorial-shell ::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+.editorial-shell ::-webkit-scrollbar-track {
+  background: #F5F8FC;
+}
+
+.editorial-shell ::-webkit-scrollbar-thumb {
+  background: #C4D0E1;
+  border-radius: 9999px;
+}
+
+.editorial-shell ::-webkit-scrollbar-thumb:hover {
+  background: #8FA3BF;
+}
+
+/* Public site custom scrollbars (preserved) */
 ::-webkit-scrollbar {
   width: 8px;
 }
@@ -46,9 +129,17 @@
   background: #922E32;
 }
 
-/* Respect user reduced motion preference for CSS smooth scrolling */
+/* Respect user reduced motion preference */
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;
+  }
+
+  .editorial-shell *,
+  .editorial-shell *::before,
+  .editorial-shell *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
   }
 }

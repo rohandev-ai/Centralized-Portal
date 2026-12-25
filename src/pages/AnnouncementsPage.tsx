@@ -16,7 +16,7 @@ export function AnnouncementsPage() {
   const publicAnnouncements = useMemo(() => {
     const q = query.trim().toLowerCase();
     return state.announcements
-      .filter((a) => a.audience === 'Public')
+      .filter((a) => a.audience === 'Public' && !a.archived)
       .filter((a) => {
         if (!q) return true;
         return (

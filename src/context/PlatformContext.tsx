@@ -12,9 +12,14 @@ import type {
   Achievement,
   ApplicationStatus,
   AttendanceStatus,
+  AuditLogEntry,
   Club,
+  ClubAdminPermission,
+  ClubHandoverRecord,
   ClubRole,
   EventRegistrationStatus,
+  HandoverChecklistItem,
+  InductionCampaign,
   InductionOpenStatus,
   NotificationPrefs,
   PlatformEvent,
@@ -27,13 +32,13 @@ import type {
 } from '../types/platform';
 import {
   canAccessClubWorkspace,
-  canAccessSAC,
   canAccessSuperAdmin,
   canManageClub,
-  canManageClubAsPresident,
+  getUserClubPermissions,
+  hasClubPermission,
 } from '../utils/permissions';
 
-const STORAGE_KEY = 'campus_connect_nitr_state_v1';
+const STORAGE_KEY = 'campus_connect_nitr_state_v5';
 
 export interface ActionResult {
   ok: boolean;
@@ -57,6 +62,7 @@ interface PlatformContextValue {
     customAnswers: Record<string, string>;
   }) => ActionResult;
   registerForEvent: (payload: { eventId: string; note: string }) => ActionResult;
+  cancelOwnEventRegistration: (registrationId: string) => ActionResult;
   updateOwnTaskStatus: (taskId: string, status: TaskStatus) => ActionResult;
   sendChatMessage: (clubId: string, content: string) => ActionResult;
   updateOwnProfile: (payload: {
@@ -64,12 +70,14 @@ interface PlatformContextValue {
     department?: string;
     year?: string;
     bio?: string;
+    phone?: string;
+    organization?: string;
     notificationPrefs?: NotificationPrefs;
   }) => ActionResult;
   markNotificationRead: (notificationId: string) => void;
   markAllNotificationsRead: () => void;
 
-  // Club EB & President Actions (Strictly Club-Scoped!)
+  // Club Admin / EB Actions (Strictly Club-Scoped!)
   updateApplicationStatus: (
     applicationId: string,
     status: ApplicationStatus,
@@ -99,8 +107,20 @@ interface PlatformContextValue {
     date: string;
     time: string;
     venue: string;
+    meetingLink?: string;
     description: string;
   }) => ActionResult;
+  updateMeeting: (
+    meetingId: string,
+    updates: Partial<{
+      title: string;
+      date: string;
+      time: string;
+      venue: string;
+      meetingLink: string;
+      description: string;
+    }>
+  ) => ActionResult;
   markAttendance: (
     meetingId: string,
     clubId: string,
@@ -116,7 +136,12 @@ interface PlatformContextValue {
   }) => ActionResult;
   updateAnnouncement: (
     announcementId: string,
-    payload: { title: string; content: string; audience: 'Public' | 'Members' }
+    payload: {
+      title?: string;
+      content?: string;
+      audience?: 'Public' | 'Members';
+      archived?: boolean;
+    }
   ) => ActionResult;
   deleteAnnouncement: (announcementId: string) => ActionResult;
   createEvent: (payload: Omit<PlatformEvent, 'id'>) => ActionResult;
@@ -124,28 +149,53 @@ interface PlatformContextValue {
   publishAchievement: (payload: Omit<Achievement, 'id'>) => ActionResult;
   updateClubProfile: (clubId: string, updates: Partial<Club>) => ActionResult;
   toggleClubInductionStatus: (clubId: string, status: InductionOpenStatus) => ActionResult;
+  upsertInductionCampaign: (
+    payload: Omit<InductionCampaign, 'id'> & { id?: string }
+  ) => ActionResult;
+  archiveInductionCampaign: (inductionId: string, archived: boolean) => ActionResult;
+  updateMemberStatus: (
+    clubId: string,
+    membershipId: string,
+    status: 'active' | 'inactive'
+  ) => ActionResult;
+  updateMemberDesignation: (
+    clubId: string,
+    membershipId: string,
+    designation: string
+  ) => ActionResult;
+  saveClubHandover: (
+    clubId: string,
+    notes: string,
+    checklist: HandoverChecklistItem[]
+  ) => ActionResult;
 
-  // Club President Scoped Role Management
+  // Club Admin Scoped Role & Permission Management
   updateClubMemberRole: (
     clubId: string,
     membershipId: string,
     role: ClubRole,
-    designation: string
+    designation: string,
+    permissions?: ClubAdminPermission[]
   ) => ActionResult;
 
-  // SAC Administrator Actions
-  updateClubSacGovernance: (
+  // Super Admin Club Governance Actions
+  updateClubGovernance: (
     clubId: string,
     updates: { isVisible?: boolean; sacApproved?: boolean }
   ) => ActionResult;
 
   // Super Administrator Actions
   updateUserPlatformRole: (userId: string, role: PlatformRole) => ActionResult;
+  updateUserAccountStatus: (
+    userId: string,
+    status: 'active' | 'inactive'
+  ) => ActionResult;
   assignUserClubMembership: (
     userId: string,
     clubId: string,
     role: ClubRole,
-    designation: string
+    designation: string,
+    permissions?: ClubAdminPermission[]
   ) => ActionResult;
   removeClubMembership: (membershipId: string) => ActionResult;
   createClub: (payload: {
@@ -214,6 +264,13 @@ export function PlatformProvider({ children }: { children: ReactNode }) {
             'No demo account matches that email or roll number. Use the Demo Access panel to fill a verified account.',
         };
       }
+      if (match.accountStatus === 'inactive') {
+        return {
+          ok: false,
+          message:
+            'This account has been deactivated by a platform administrator.',
+        };
+      }
       setState((prev) => ({ ...prev, currentUserId: match.id }));
       return { ok: true, message: `Signed in as ${match.name}.`, user: match };
     },
@@ -224,6 +281,13 @@ export function PlatformProvider({ children }: { children: ReactNode }) {
     (userId: string): ActionResult & { user?: User } => {
       const match = state.users.find((u) => u.id === userId);
       if (!match) return { ok: false, message: 'Demo account not found.' };
+      if (match.accountStatus === 'inactive') {
+        return {
+          ok: false,
+          message:
+            'This account has been deactivated by a platform administrator.',
+        };
+      }
       setState((prev) => ({ ...prev, currentUserId: match.id }));
       return { ok: true, message: `Signed in as ${match.name}.`, user: match };
     },
@@ -253,9 +317,18 @@ export function PlatformProvider({ children }: { children: ReactNode }) {
       customAnswers: Record<string, string>;
     }): ActionResult => {
       if (!currentUser) return { ok: false, message: 'Please sign in before applying.' };
+      if (currentUser.platformRole === 'external') {
+        return {
+          ok: false,
+          message:
+            'External guest accounts cannot apply for NIT Rourkela club inductions.',
+        };
+      }
 
       const induction = state.inductions.find((i) => i.id === payload.inductionId);
-      if (!induction) return { ok: false, message: 'Induction campaign not found.' };
+      if (!induction || induction.archived) {
+        return { ok: false, message: 'Induction campaign not found or archived.' };
+      }
 
       const club = state.clubs.find((c) => c.id === induction.clubId);
       if (!club) return { ok: false, message: 'Associated club not found.' };
@@ -283,7 +356,7 @@ export function PlatformProvider({ children }: { children: ReactNode }) {
       const now = new Date().toISOString();
       const newAppId = uid('app');
       const clubAdminIds = state.memberships
-        .filter((m) => m.clubId === club.id && m.status === 'active' && (m.role === 'eb' || m.role === 'president'))
+        .filter((m) => m.clubId === club.id && m.status === 'active' && m.role === 'club_admin')
         .map((m) => m.userId);
 
       setState((prev) => ({
@@ -320,7 +393,7 @@ export function PlatformProvider({ children }: { children: ReactNode }) {
             timestamp: now,
             read: false,
             clubId: club.id,
-            targetRoute: '/dashboard/student?tab=applications',
+            targetRoute: '/student/applications',
           },
           ...clubAdminIds.map((adminId) => ({
             id: uid('not'),
@@ -330,7 +403,7 @@ export function PlatformProvider({ children }: { children: ReactNode }) {
             timestamp: now,
             read: false,
             clubId: club.id,
-            targetRoute: `/dashboard/eb/${club.id}?tab=applications`,
+            targetRoute: `/club-admin/${club.id}/applications`,
           })),
           ...prev.notifications,
         ],
@@ -350,6 +423,13 @@ export function PlatformProvider({ children }: { children: ReactNode }) {
       if (!event.registrationOpen || event.lifecycleOverride === 'Completed') {
         return { ok: false, message: 'Registrations for this event are currently closed.' };
       }
+      if (currentUser.platformRole === 'external' && !event.allowExternal) {
+        return {
+          ok: false,
+          message:
+            'This event is restricted to NIT Rourkela students and is not open for external participant registration.',
+        };
+      }
 
       const duplicate = state.eventRegistrations.some(
         (r) =>
@@ -364,7 +444,7 @@ export function PlatformProvider({ children }: { children: ReactNode }) {
       const club = state.clubs.find((c) => c.id === event.clubId);
       const now = new Date().toISOString();
       const adminIds = state.memberships
-        .filter((m) => m.clubId === event.clubId && m.status === 'active' && (m.role === 'eb' || m.role === 'president'))
+        .filter((m) => m.clubId === event.clubId && m.status === 'active' && m.role === 'club_admin')
         .map((m) => m.userId);
 
       setState((prev) => ({
@@ -398,7 +478,10 @@ export function PlatformProvider({ children }: { children: ReactNode }) {
             read: false,
             clubId: event.clubId,
             eventId: event.id,
-            targetRoute: '/dashboard/student?tab=registrations',
+            targetRoute:
+              currentUser.platformRole === 'external'
+                ? '/external/registrations'
+                : '/student/registrations',
           },
           ...adminIds.map((adminId) => ({
             id: uid('not'),
@@ -409,7 +492,7 @@ export function PlatformProvider({ children }: { children: ReactNode }) {
             read: false,
             clubId: event.clubId,
             eventId: event.id,
-            targetRoute: `/dashboard/eb/${event.clubId}?tab=registrations`,
+            targetRoute: `/club-admin/${event.clubId}/registrations`,
           })),
           ...prev.notifications,
         ],
@@ -418,6 +501,52 @@ export function PlatformProvider({ children }: { children: ReactNode }) {
       return { ok: true, message: `Successfully registered for ${event.title}.` };
     },
     [currentUser, state.events, state.eventRegistrations, state.clubs, state.memberships]
+  );
+
+  const cancelOwnEventRegistration = useCallback(
+    (registrationId: string): ActionResult => {
+      if (!currentUser) return { ok: false, message: 'Sign in required.' };
+      const reg = state.eventRegistrations.find((r) => r.id === registrationId);
+      if (!reg) return { ok: false, message: 'Registration not found.' };
+      if (reg.userId !== currentUser.id) {
+        return { ok: false, message: 'You can only cancel your own registration.' };
+      }
+      if (reg.status === 'Cancelled') {
+        return { ok: false, message: 'This registration is already cancelled.' };
+      }
+      const event = state.events.find((e) => e.id === reg.eventId);
+      if (event?.lifecycleOverride === 'Completed') {
+        return { ok: false, message: 'Past event registrations cannot be cancelled.' };
+      }
+      const now = new Date().toISOString();
+      setState((prev) => ({
+        ...prev,
+        eventRegistrations: prev.eventRegistrations.map((r) =>
+          r.id === registrationId
+            ? { ...r, status: 'Cancelled', updatedAt: now }
+            : r
+        ),
+        notifications: [
+          {
+            id: uid('not'),
+            userId: currentUser.id,
+            title: `Registration Cancelled — ${event?.title ?? 'Campus Event'}`,
+            description: 'Your event registration has been marked as Cancelled.',
+            timestamp: now,
+            read: false,
+            clubId: reg.clubId,
+            eventId: reg.eventId,
+            targetRoute:
+              currentUser.platformRole === 'external'
+                ? '/external/registrations'
+                : '/student/registrations',
+          },
+          ...prev.notifications,
+        ],
+      }));
+      return { ok: true, message: 'Registration cancelled.' };
+    },
+    [currentUser, state.eventRegistrations, state.events]
   );
 
   const updateOwnTaskStatus = useCallback(
@@ -449,7 +578,7 @@ export function PlatformProvider({ children }: { children: ReactNode }) {
                   timestamp: now,
                   read: false,
                   clubId: task.clubId,
-                  targetRoute: `/dashboard/eb/${task.clubId}?tab=tasks`,
+                  targetRoute: `/club-admin/${task.clubId}/tasks`,
                 },
                 ...prev.notifications,
               ]
@@ -500,6 +629,8 @@ export function PlatformProvider({ children }: { children: ReactNode }) {
       department?: string;
       year?: string;
       bio?: string;
+      phone?: string;
+      organization?: string;
       notificationPrefs?: NotificationPrefs;
     }): ActionResult => {
       if (!currentUser) return { ok: false, message: 'Sign in required.' };
@@ -513,6 +644,8 @@ export function PlatformProvider({ children }: { children: ReactNode }) {
                 department: payload.department ?? u.department,
                 year: payload.year ?? u.year,
                 bio: payload.bio ?? u.bio,
+                phone: payload.phone ?? u.phone,
+                organization: payload.organization ?? u.organization,
                 notificationPrefs: payload.notificationPrefs ?? u.notificationPrefs,
               }
             : u
@@ -542,7 +675,7 @@ export function PlatformProvider({ children }: { children: ReactNode }) {
     }));
   }, [currentUser]);
 
-  // --- CLUB EB & PRESIDENT ACTIONS (STRICTLY CLUB-SCOPED) ---
+  // --- CLUB ADMIN / EB ACTIONS (STRICTLY CLUB-SCOPED) ---
 
   const updateApplicationStatus = useCallback(
     (applicationId: string, status: ApplicationStatus, remarks: string): ActionResult => {
@@ -576,7 +709,7 @@ export function PlatformProvider({ children }: { children: ReactNode }) {
             timestamp: now,
             read: false,
             clubId: app.clubId,
-            targetRoute: '/dashboard/student?tab=applications',
+            targetRoute: '/student/applications',
           },
           ...prev.notifications,
         ],
@@ -641,7 +774,7 @@ export function PlatformProvider({ children }: { children: ReactNode }) {
             timestamp: now,
             read: false,
             clubId: app.clubId,
-            targetRoute: `/workspace/${app.clubId}`,
+            targetRoute: `/member/clubs/${app.clubId}`,
           },
           ...prev.notifications,
         ],
@@ -692,7 +825,10 @@ export function PlatformProvider({ children }: { children: ReactNode }) {
             read: false,
             clubId: reg.clubId,
             eventId: reg.eventId,
-            targetRoute: '/dashboard/student?tab=registrations',
+            targetRoute:
+              state.users.find((u) => u.id === reg.userId)?.platformRole === 'external'
+                ? '/external/registrations'
+                : '/student/registrations',
           },
           ...prev.notifications,
         ],
@@ -700,7 +836,7 @@ export function PlatformProvider({ children }: { children: ReactNode }) {
 
       return { ok: true, message: `Registration updated to ${status}.` };
     },
-    [currentUser, state.eventRegistrations, state.memberships, state.events]
+    [currentUser, state.eventRegistrations, state.memberships, state.events, state.users]
   );
 
   const createTask = useCallback(
@@ -744,7 +880,7 @@ export function PlatformProvider({ children }: { children: ReactNode }) {
             timestamp: now,
             read: false,
             clubId: payload.clubId,
-            targetRoute: `/workspace/${payload.clubId}?tab=tasks`,
+            targetRoute: `/member/clubs/${payload.clubId}/tasks`,
           },
           ...prev.notifications,
         ],
@@ -782,9 +918,10 @@ export function PlatformProvider({ children }: { children: ReactNode }) {
       date: string;
       time: string;
       venue: string;
+      meetingLink?: string;
       description: string;
     }): ActionResult => {
-      if (!currentUser || !canManageClub(currentUser, payload.clubId, state.memberships)) {
+      if (!currentUser || !hasClubPermission(currentUser, payload.clubId, 'manage_meetings', state.memberships)) {
         return { ok: false, message: 'Permission denied.' };
       }
       const club = state.clubs.find((c) => c.id === payload.clubId);
@@ -803,6 +940,7 @@ export function PlatformProvider({ children }: { children: ReactNode }) {
             date: payload.date,
             time: payload.time.trim(),
             venue: payload.venue.trim(),
+            meetingLink: payload.meetingLink?.trim() || undefined,
             description: payload.description.trim(),
             createdByUserId: currentUser.id,
           },
@@ -817,7 +955,7 @@ export function PlatformProvider({ children }: { children: ReactNode }) {
             timestamp: now,
             read: false,
             clubId: payload.clubId,
-            targetRoute: `/workspace/${payload.clubId}?tab=meetings`,
+            targetRoute: `/member/clubs/${payload.clubId}/meetings`,
           })),
           ...prev.notifications,
         ],
@@ -826,6 +964,34 @@ export function PlatformProvider({ children }: { children: ReactNode }) {
       return { ok: true, message: `Meeting scheduled and ${memberIds.length} members notified.` };
     },
     [currentUser, state.memberships, state.clubs]
+  );
+
+  const updateMeeting = useCallback(
+    (
+      meetingId: string,
+      updates: Partial<{
+        title: string;
+        date: string;
+        time: string;
+        venue: string;
+        meetingLink: string;
+        description: string;
+      }>
+    ): ActionResult => {
+      const target = state.meetings.find((m) => m.id === meetingId);
+      if (!target) return { ok: false, message: 'Meeting not found.' };
+      if (!hasClubPermission(currentUser, target.clubId, 'manage_meetings', state.memberships)) {
+        return { ok: false, message: 'Permission denied.' };
+      }
+      setState((prev) => ({
+        ...prev,
+        meetings: prev.meetings.map((m) =>
+          m.id === meetingId ? { ...m, ...updates } : m
+        ),
+      }));
+      return { ok: true, message: 'Meeting details updated.' };
+    },
+    [currentUser, state.meetings, state.memberships]
   );
 
   const markAttendance = useCallback(
@@ -871,7 +1037,7 @@ export function PlatformProvider({ children }: { children: ReactNode }) {
             timestamp: now,
             read: false,
             clubId,
-            targetRoute: `/workspace/${clubId}?tab=attendance`,
+            targetRoute: `/member/clubs/${clubId}/attendance`,
           },
           ...prev.notifications,
         ],
@@ -892,8 +1058,8 @@ export function PlatformProvider({ children }: { children: ReactNode }) {
     }): ActionResult => {
       if (!currentUser) return { ok: false, message: 'Sign in required.' };
       if (payload.clubId === 'sac') {
-        if (!canAccessSAC(currentUser)) {
-          return { ok: false, message: 'Only SAC or Super Administrators can publish SAC-wide notices.' };
+        if (!canAccessSuperAdmin(currentUser)) {
+          return { ok: false, message: 'Only Super Administrators can publish platform-wide notices.' };
         }
       } else if (!canManageClub(currentUser, payload.clubId, state.memberships)) {
         return { ok: false, message: 'Permission denied for this club.' };
@@ -950,7 +1116,7 @@ export function PlatformProvider({ children }: { children: ReactNode }) {
             targetRoute:
               payload.clubId === 'sac'
                 ? '/announcements'
-                : `/workspace/${payload.clubId}?tab=announcements`,
+                : `/member/clubs/${payload.clubId}/announcements`,
           })),
           ...prev.notifications,
         ],
@@ -964,14 +1130,21 @@ export function PlatformProvider({ children }: { children: ReactNode }) {
   const updateAnnouncement = useCallback(
     (
       announcementId: string,
-      payload: { title: string; content: string; audience: 'Public' | 'Members' }
+      payload: {
+        title?: string;
+        content?: string;
+        audience?: 'Public' | 'Members';
+        archived?: boolean;
+      }
     ): ActionResult => {
       const target = state.announcements.find((a) => a.id === announcementId);
       if (!target) return { ok: false, message: 'Announcement not found.' };
       const allowed =
         target.clubId === 'sac'
-          ? canAccessSAC(currentUser)
-          : canManageClub(currentUser, target.clubId, state.memberships);
+          ? canAccessSuperAdmin(currentUser)
+          : hasClubPermission(currentUser, target.clubId, 'manage_announcements', state.memberships) ||
+            (payload.archived !== undefined &&
+              hasClubPermission(currentUser, target.clubId, 'manage_archives', state.memberships));
       if (!allowed) return { ok: false, message: 'Permission denied.' };
 
       setState((prev) => ({
@@ -980,9 +1153,10 @@ export function PlatformProvider({ children }: { children: ReactNode }) {
           a.id === announcementId
             ? {
                 ...a,
-                title: payload.title.trim(),
-                content: payload.content.trim(),
-                audience: payload.audience,
+                title: payload.title !== undefined ? payload.title.trim() : a.title,
+                content: payload.content !== undefined ? payload.content.trim() : a.content,
+                audience: payload.audience ?? a.audience,
+                archived: payload.archived ?? a.archived,
               }
             : a
         ),
@@ -998,7 +1172,7 @@ export function PlatformProvider({ children }: { children: ReactNode }) {
       if (!target) return { ok: false, message: 'Announcement not found.' };
       const allowed =
         target.clubId === 'sac'
-          ? canAccessSAC(currentUser)
+          ? canAccessSuperAdmin(currentUser)
           : canManageClub(currentUser, target.clubId, state.memberships);
       if (!allowed) return { ok: false, message: 'Permission denied.' };
 
@@ -1048,14 +1222,17 @@ export function PlatformProvider({ children }: { children: ReactNode }) {
             read: false,
             clubId: target.clubId,
             eventId,
-            targetRoute: '/dashboard/student?tab=registrations',
+            targetRoute:
+              state.users.find((u) => u.id === uId)?.platformRole === 'external'
+                ? '/external/registrations'
+                : '/student/registrations',
           })),
           ...prev.notifications,
         ],
       }));
       return { ok: true, message: 'Event updated.' };
     },
-    [currentUser, state.events, state.memberships, state.eventRegistrations]
+    [currentUser, state.events, state.memberships, state.eventRegistrations, state.users]
   );
 
   const publishAchievement = useCallback(
@@ -1130,24 +1307,164 @@ export function PlatformProvider({ children }: { children: ReactNode }) {
     [currentUser, state.memberships, state.clubs]
   );
 
+  const upsertInductionCampaign = useCallback(
+    (payload: Omit<InductionCampaign, 'id'> & { id?: string }): ActionResult => {
+      if (!hasClubPermission(currentUser, payload.clubId, 'manage_inductions', state.memberships)) {
+        return { ok: false, message: 'Permission denied for managing inductions in this club.' };
+      }
+      if (payload.id) {
+        const existing = state.inductions.find(
+          (i) => i.id === payload.id && i.clubId === payload.clubId
+        );
+        if (!existing) return { ok: false, message: 'Induction campaign not found.' };
+        setState((prev) => ({
+          ...prev,
+          inductions: prev.inductions.map((i) =>
+            i.id === payload.id ? { ...i, ...payload, id: existing.id } : i
+          ),
+        }));
+        return { ok: true, message: 'Induction campaign updated.' };
+      }
+      setState((prev) => ({
+        ...prev,
+        inductions: [{ ...payload, id: uid('ind') }, ...prev.inductions],
+      }));
+      return { ok: true, message: 'Induction campaign created.' };
+    },
+    [currentUser, state.memberships, state.inductions]
+  );
+
+  const archiveInductionCampaign = useCallback(
+    (inductionId: string, archived: boolean): ActionResult => {
+      const target = state.inductions.find((i) => i.id === inductionId);
+      if (!target) return { ok: false, message: 'Induction campaign not found.' };
+      const allowed =
+        hasClubPermission(currentUser, target.clubId, 'manage_inductions', state.memberships) ||
+        hasClubPermission(currentUser, target.clubId, 'manage_archives', state.memberships);
+      if (!allowed) return { ok: false, message: 'Permission denied.' };
+      setState((prev) => ({
+        ...prev,
+        inductions: prev.inductions.map((i) =>
+          i.id === inductionId ? { ...i, archived } : i
+        ),
+      }));
+      return {
+        ok: true,
+        message: archived ? 'Induction archived (records preserved).' : 'Induction restored.',
+      };
+    },
+    [currentUser, state.inductions, state.memberships]
+  );
+
+  const updateMemberStatus = useCallback(
+    (
+      clubId: string,
+      membershipId: string,
+      status: 'active' | 'inactive'
+    ): ActionResult => {
+      if (!hasClubPermission(currentUser, clubId, 'manage_members', state.memberships)) {
+        return { ok: false, message: 'Permission denied for managing members.' };
+      }
+      setState((prev) => ({
+        ...prev,
+        memberships: prev.memberships.map((m) =>
+          m.id === membershipId && m.clubId === clubId ? { ...m, status } : m
+        ),
+      }));
+      return {
+        ok: true,
+        message: status === 'inactive' ? 'Member archived as inactive.' : 'Member reactivated.',
+      };
+    },
+    [currentUser, state.memberships]
+  );
+
+  const updateMemberDesignation = useCallback(
+    (clubId: string, membershipId: string, designation: string): ActionResult => {
+      if (!hasClubPermission(currentUser, clubId, 'manage_members', state.memberships)) {
+        return { ok: false, message: 'Permission denied for editing member designation.' };
+      }
+      const trimmed = designation.trim();
+      if (!trimmed) return { ok: false, message: 'Designation cannot be empty.' };
+      setState((prev) => ({
+        ...prev,
+        memberships: prev.memberships.map((m) =>
+          m.id === membershipId && m.clubId === clubId
+            ? { ...m, designation: trimmed }
+            : m
+        ),
+      }));
+      return { ok: true, message: 'Member designation updated.' };
+    },
+    [currentUser, state.memberships]
+  );
+
+  const saveClubHandover = useCallback(
+    (
+      clubId: string,
+      notes: string,
+      checklist: HandoverChecklistItem[]
+    ): ActionResult => {
+      if (!currentUser || !hasClubPermission(currentUser, clubId, 'manage_handover', state.memberships)) {
+        return { ok: false, message: 'Permission denied for managing club handover.' };
+      }
+      const record: ClubHandoverRecord = {
+        clubId,
+        notes,
+        checklist,
+        updatedAt: new Date().toISOString(),
+        updatedByName: currentUser.name,
+      };
+      setState((prev) => {
+        const existing = prev.handoverRecords ?? [];
+        const hasExisting = existing.some((r) => r.clubId === clubId);
+        return {
+          ...prev,
+          handoverRecords: hasExisting
+            ? existing.map((r) => (r.clubId === clubId ? record : r))
+            : [...existing, record],
+        };
+      });
+      return { ok: true, message: 'Handover workspace saved.' };
+    },
+    [currentUser, state.memberships]
+  );
+
   const updateClubMemberRole = useCallback(
     (
       clubId: string,
       membershipId: string,
       role: ClubRole,
-      designation: string
+      designation: string,
+      permissions?: ClubAdminPermission[]
     ): ActionResult => {
-      if (!canManageClubAsPresident(currentUser, clubId, state.memberships)) {
+      if (!hasClubPermission(currentUser, clubId, 'manage_eb_permissions', state.memberships)) {
         return {
           ok: false,
-          message: 'Only the Club President or Super Administrator can modify EB permissions.',
+          message: 'Permission required: only authorized Club Admins with EB permission management or Super Admin can modify roles.',
         };
+      }
+      // Prevent privilege escalation: non-super-admins cannot grant permissions they do not possess.
+      if (role === 'club_admin' && permissions && currentUser?.platformRole !== 'super_admin') {
+        const actorPerms = getUserClubPermissions(currentUser, clubId, state.memberships);
+        const disallowed = permissions.filter((p) => !actorPerms.includes(p));
+        if (disallowed.length > 0) {
+          return {
+            ok: false,
+            message: 'You cannot grant permissions that your own account does not hold.',
+          };
+        }
       }
       setState((prev) => ({
         ...prev,
         memberships: prev.memberships.map((m) =>
           m.id === membershipId && m.clubId === clubId
-            ? { ...m, role, designation: designation.trim() || m.designation }
+            ? {
+                ...m,
+                role,
+                designation: designation.trim() || m.designation,
+                permissions: role === 'club_admin' ? permissions ?? m.permissions : undefined,
+              }
             : m
         ),
       }));
@@ -1156,35 +1473,93 @@ export function PlatformProvider({ children }: { children: ReactNode }) {
     [currentUser, state.memberships]
   );
 
-  const updateClubSacGovernance = useCallback(
+  const updateClubGovernance = useCallback(
     (
       clubId: string,
       updates: { isVisible?: boolean; sacApproved?: boolean }
     ): ActionResult => {
-      if (!canAccessSAC(currentUser)) {
-        return { ok: false, message: 'SAC Administrator permission required.' };
+      if (!currentUser || !canAccessSuperAdmin(currentUser)) {
+        return { ok: false, message: 'Super Administrator permission required.' };
       }
+      const club = state.clubs.find((c) => c.id === clubId);
+      const log: AuditLogEntry = {
+        id: uid('aud'),
+        action: 'Updated Club Governance',
+        actorId: currentUser.id,
+        actorName: currentUser.name,
+        entityType: 'club',
+        entityLabel: club?.name ?? clubId,
+        details: JSON.stringify(updates),
+        timestamp: new Date().toISOString(),
+      };
       setState((prev) => ({
         ...prev,
         clubs: prev.clubs.map((c) => (c.id === clubId ? { ...c, ...updates } : c)),
+        auditLogs: [log, ...(prev.auditLogs ?? [])].slice(0, 100),
       }));
-      return { ok: true, message: 'SAC governance setting updated.' };
+      return { ok: true, message: 'Club governance setting updated.' };
     },
-    [currentUser]
+    [currentUser, state.clubs]
   );
 
   const updateUserPlatformRole = useCallback(
     (userId: string, role: PlatformRole): ActionResult => {
-      if (!canAccessSuperAdmin(currentUser)) {
+      if (!currentUser || !canAccessSuperAdmin(currentUser)) {
         return { ok: false, message: 'Super Administrator permission required.' };
       }
+      const target = state.users.find((u) => u.id === userId);
+      const log: AuditLogEntry = {
+        id: uid('aud'),
+        action: 'Changed Platform Role',
+        actorId: currentUser.id,
+        actorName: currentUser.name,
+        entityType: 'user',
+        entityLabel: target?.name ?? userId,
+        details: `Set platformRole to "${role}"`,
+        timestamp: new Date().toISOString(),
+      };
       setState((prev) => ({
         ...prev,
         users: prev.users.map((u) => (u.id === userId ? { ...u, platformRole: role } : u)),
+        auditLogs: [log, ...(prev.auditLogs ?? [])].slice(0, 100),
       }));
       return { ok: true, message: `Platform role updated to ${role}.` };
     },
-    [currentUser]
+    [currentUser, state.users]
+  );
+
+  const updateUserAccountStatus = useCallback(
+    (userId: string, status: 'active' | 'inactive'): ActionResult => {
+      if (!currentUser || !canAccessSuperAdmin(currentUser)) {
+        return { ok: false, message: 'Super Administrator permission required.' };
+      }
+      if (userId === currentUser.id && status === 'inactive') {
+        return { ok: false, message: 'You cannot deactivate your own Super Admin account.' };
+      }
+      const target = state.users.find((u) => u.id === userId);
+      const log: AuditLogEntry = {
+        id: uid('aud'),
+        action: status === 'inactive' ? 'Deactivated User' : 'Activated User',
+        actorId: currentUser.id,
+        actorName: currentUser.name,
+        entityType: 'user',
+        entityLabel: target?.name ?? userId,
+        details: `Account status changed to "${status}"`,
+        timestamp: new Date().toISOString(),
+      };
+      setState((prev) => ({
+        ...prev,
+        users: prev.users.map((u) =>
+          u.id === userId ? { ...u, accountStatus: status } : u
+        ),
+        auditLogs: [log, ...(prev.auditLogs ?? [])].slice(0, 100),
+      }));
+      return {
+        ok: true,
+        message: `Account marked as ${status}.`,
+      };
+    },
+    [currentUser, state.users]
   );
 
   const assignUserClubMembership = useCallback(
@@ -1192,21 +1567,40 @@ export function PlatformProvider({ children }: { children: ReactNode }) {
       userId: string,
       clubId: string,
       role: ClubRole,
-      designation: string
+      designation: string,
+      permissions?: ClubAdminPermission[]
     ): ActionResult => {
-      if (!canAccessSuperAdmin(currentUser)) {
+      if (!currentUser || !canAccessSuperAdmin(currentUser)) {
         return { ok: false, message: 'Super Administrator permission required.' };
       }
       const existing = state.memberships.find(
         (m) => m.userId === userId && m.clubId === clubId
       );
+      const targetUser = state.users.find((u) => u.id === userId);
+      const targetClub = state.clubs.find((c) => c.id === clubId);
       const now = new Date().toISOString().slice(0, 10);
+      const log: AuditLogEntry = {
+        id: uid('aud'),
+        action: 'Assigned Club Membership',
+        actorId: currentUser.id,
+        actorName: currentUser.name,
+        entityType: 'membership',
+        entityLabel: `${targetUser?.name ?? userId} · ${targetClub?.name ?? clubId}`,
+        details: `Role "${role}", Designation "${designation || 'Core Member'}"`,
+        timestamp: new Date().toISOString(),
+      };
       setState((prev) => ({
         ...prev,
         memberships: existing
           ? prev.memberships.map((m) =>
               m.id === existing.id
-                ? { ...m, role, designation, status: 'active' }
+                ? {
+                    ...m,
+                    role,
+                    designation,
+                    permissions: role === 'club_admin' ? permissions ?? m.permissions : undefined,
+                    status: 'active',
+                  }
                 : m
             )
           : [
@@ -1217,28 +1611,48 @@ export function PlatformProvider({ children }: { children: ReactNode }) {
                 clubId,
                 role,
                 designation: designation || 'Core Member',
+                permissions: role === 'club_admin' ? permissions : undefined,
                 status: 'active',
                 joinedAt: now,
               },
             ],
+        auditLogs: [log, ...(prev.auditLogs ?? [])].slice(0, 100),
       }));
       return { ok: true, message: 'Club membership saved.' };
     },
-    [currentUser, state.memberships]
+    [currentUser, state.memberships, state.users, state.clubs]
   );
 
   const removeClubMembership = useCallback(
     (membershipId: string): ActionResult => {
-      if (!canAccessSuperAdmin(currentUser)) {
+      if (!currentUser || !canAccessSuperAdmin(currentUser)) {
         return { ok: false, message: 'Super Administrator permission required.' };
       }
+      const existing = state.memberships.find((m) => m.id === membershipId);
+      const targetUser = existing
+        ? state.users.find((u) => u.id === existing.userId)
+        : undefined;
+      const targetClub = existing
+        ? state.clubs.find((c) => c.id === existing.clubId)
+        : undefined;
+      const log: AuditLogEntry = {
+        id: uid('aud'),
+        action: 'Removed Club Assignment',
+        actorId: currentUser.id,
+        actorName: currentUser.name,
+        entityType: 'membership',
+        entityLabel: `${targetUser?.name ?? membershipId} · ${targetClub?.name ?? ''}`,
+        details: 'Removed club membership/admin assignment',
+        timestamp: new Date().toISOString(),
+      };
       setState((prev) => ({
         ...prev,
         memberships: prev.memberships.filter((m) => m.id !== membershipId),
+        auditLogs: [log, ...(prev.auditLogs ?? [])].slice(0, 100),
       }));
       return { ok: true, message: 'Membership removed.' };
     },
-    [currentUser]
+    [currentUser, state.memberships, state.users, state.clubs]
   );
 
   const createClub = useCallback(
@@ -1334,9 +1748,20 @@ export function PlatformProvider({ children }: { children: ReactNode }) {
       if (!canAccessSuperAdmin(currentUser)) {
         return { ok: false, message: 'Super Administrator permission required.' };
       }
+      const log: AuditLogEntry = {
+        id: uid('aud'),
+        action: 'Updated Platform Settings',
+        actorId: currentUser?.id ?? 'unknown',
+        actorName: currentUser?.name ?? 'Admin',
+        entityType: 'settings',
+        entityLabel: 'Platform Settings',
+        details: `Updated keys: ${Object.keys(updates).join(', ')}`,
+        timestamp: new Date().toISOString(),
+      };
       setState((prev) => ({
         ...prev,
         platformSettings: { ...prev.platformSettings, ...updates },
+        auditLogs: [log, ...(prev.auditLogs ?? [])].slice(0, 100),
       }));
       return { ok: true, message: 'Platform settings saved.' };
     },
@@ -1353,6 +1778,7 @@ export function PlatformProvider({ children }: { children: ReactNode }) {
       resetDemoData,
       submitInductionApplication,
       registerForEvent,
+      cancelOwnEventRegistration,
       updateOwnTaskStatus,
       sendChatMessage,
       updateOwnProfile,
@@ -1364,6 +1790,7 @@ export function PlatformProvider({ children }: { children: ReactNode }) {
       createTask,
       updateTaskAdmin,
       scheduleMeeting,
+      updateMeeting,
       markAttendance,
       createAnnouncement,
       updateAnnouncement,
@@ -1373,9 +1800,15 @@ export function PlatformProvider({ children }: { children: ReactNode }) {
       publishAchievement,
       updateClubProfile,
       toggleClubInductionStatus,
+      upsertInductionCampaign,
+      archiveInductionCampaign,
+      updateMemberStatus,
+      updateMemberDesignation,
+      saveClubHandover,
       updateClubMemberRole,
-      updateClubSacGovernance,
+      updateClubGovernance,
       updateUserPlatformRole,
+      updateUserAccountStatus,
       assignUserClubMembership,
       removeClubMembership,
       createClub,
@@ -1391,6 +1824,7 @@ export function PlatformProvider({ children }: { children: ReactNode }) {
       resetDemoData,
       submitInductionApplication,
       registerForEvent,
+      cancelOwnEventRegistration,
       updateOwnTaskStatus,
       sendChatMessage,
       updateOwnProfile,
@@ -1402,6 +1836,7 @@ export function PlatformProvider({ children }: { children: ReactNode }) {
       createTask,
       updateTaskAdmin,
       scheduleMeeting,
+      updateMeeting,
       markAttendance,
       createAnnouncement,
       updateAnnouncement,
@@ -1411,9 +1846,15 @@ export function PlatformProvider({ children }: { children: ReactNode }) {
       publishAchievement,
       updateClubProfile,
       toggleClubInductionStatus,
+      upsertInductionCampaign,
+      archiveInductionCampaign,
+      updateMemberStatus,
+      updateMemberDesignation,
+      saveClubHandover,
       updateClubMemberRole,
-      updateClubSacGovernance,
+      updateClubGovernance,
       updateUserPlatformRole,
+      updateUserAccountStatus,
       assignUserClubMembership,
       removeClubMembership,
       createClub,
